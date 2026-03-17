@@ -339,7 +339,42 @@ function App() {
           </h1>
           <p style={{ color: 'var(--text-muted)', fontWeight: '500' }}>QA 인력 투입 최적화 및 리소스 병목 분석 도구</p>
         </div>
-        <div style={{ display: 'flex', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+          {/* Workspace Badge */}
+          <button
+            onClick={() => {
+              if (window.confirm(`현재 워크스페이스: "${workspace}"\n다른 워크스페이스로 이동하시겠습니까?`)) {
+                localStorage.removeItem('qa_workspace');
+                setProjects([]);
+                setWorkspace('');
+                setWsInput('');
+              }
+            }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              padding: '0.4rem 0.85rem',
+              borderRadius: '999px',
+              background: 'linear-gradient(135deg, rgba(99,102,241,0.25), rgba(236,72,153,0.15))',
+              border: '1px solid rgba(99,102,241,0.5)',
+              color: 'white',
+              fontSize: '0.82rem',
+              fontWeight: '600',
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              backdropFilter: 'blur(8px)'
+            }}
+            onMouseOver={(e) => e.currentTarget.style.background = 'linear-gradient(135deg, rgba(99,102,241,0.45), rgba(236,72,153,0.3))'}
+            onMouseLeave={(e) => e.currentTarget.style.background = 'linear-gradient(135deg, rgba(99,102,241,0.25), rgba(236,72,153,0.15))'}
+            title="클릭하여 워크스페이스 변경"
+          >
+            <LayoutDashboard size={14} />
+            <span>{workspace}</span>
+            <span style={{ opacity: 0.6, fontSize: '0.7rem' }}>▼</span>
+          </button>
+
+          {/* View Mode Filter */}
           <div className="glass-card" style={{ padding: '0.25rem', display: 'flex', gap: '0.25rem', borderRadius: '0.75rem' }}>
             {['all', 'h1', 'h2'].map(mode => (
               <button
