@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, Trash2, Moon, Sun, Download, TrendingUp, Filter, AlertTriangle, CheckCircle } from 'lucide-react';
+import { Plus, Trash2, Moon, Sun, Download, TrendingUp, Filter, AlertTriangle, CheckCircle, LayoutDashboard, LogOut } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ReferenceLine } from 'recharts';
 import { v4 as uuidv4 } from 'uuid';
 import { supabase } from './supabase';
@@ -39,12 +39,18 @@ function App() {
   const [theme, setTheme] = useState('dark');
   const [viewMode, setViewMode] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [workspace, setWorkspace] = useState(localStorage.getItem('qa_workspace') || '');
+  const [wsInput, setWsInput] = useState('');
 
-  // Initial Data Fetch from Supabase
   useEffect(() => {
-    fetchProjects();
+    if (workspace) {
+      fetchProjects();
+      localStorage.setItem('qa_workspace', workspace);
+    }
+  }, [workspace]);
 
-    // Load local settings (theme, staff, viewMode)
+  // Load local settings (theme, staff, viewMode)
+  useEffect(() => {
     const savedStaff = localStorage.getItem('qa_currentStaff');
     const savedTheme = localStorage.getItem('qa_theme');
     const savedViewMode = localStorage.getItem('qa_viewMode');
@@ -55,11 +61,13 @@ function App() {
   }, []);
 
   const fetchProjects = async () => {
+    if (!workspace) return;
     try {
       setLoading(true);
       const { data, error } = await supabase
         .from('projects')
         .select('*')
+        .eq('workspace', workspace)
         .order('updated_at', { ascending: true });
 
       if (error) throw error;
@@ -145,7 +153,8 @@ function App() {
       end_date: new Date().toISOString().split('T')[0],
       color: PROJECT_COLORS[projects.length % PROJECT_COLORS.length],
       resources: Array(ALL_WEEKS_FULL.length).fill(0),
-      updated_at: new Date().toISOString() // Add updated_at for ordering
+      workspace: workspace,
+      updated_at: new Date().toISOString()
     };
 
     const { error } = await supabase.from('projects').insert([newProject]);
@@ -231,6 +240,95 @@ function App() {
       console.error('Error removing project:', error.message);
     }
   };
+
+  // Render Login/Entry Screen if no workspace is set
+  if (!workspace) {
+    return (
+      <div style={{
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: '#0f172a',
+        color: 'white',
+        fontFamily: 'inherit'
+      }}>
+        <div style={{
+          background: '#1e293b',
+          padding: '2.5rem',
+          borderRadius: '1rem',
+          width: '100%',
+          maxWidth: '400px',
+          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.3)',
+          border: '1px solid rgba(255, 255, 255, 0.1)',
+          textAlign: 'center'
+        }}>
+          <div style={{ marginBottom: '2rem' }}>
+            <div style={{
+              width: '64px',
+              height: '64px',
+              background: 'linear-gradient(135deg, #6366f1, #ec4899)',
+              borderRadius: '1rem',
+              margin: '0 auto 1.5rem',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}>
+              <LayoutDashboard size={32} color="white" />
+            </div>
+            <h1 style={{ fontSize: '1.5rem', fontWeight: '700', marginBottom: '0.5rem' }}>QA 리소스 분석기</h1>
+            <p style={{ color: '#94a3b8', fontSize: '0.9rem' }}>워크스페이스 이름을 입력하여 시작하세요</p>
+          </div>
+
+          <form onSubmit={(e) => { e.preventDefault(); if (wsInput.trim()) setWorkspace(wsInput.trim()); }}>
+            <input
+              type="text"
+              placeholder="예: QA_Team_A"
+              value={wsInput}
+              onChange={(e) => setWsInput(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '0.75rem 1rem',
+                borderRadius: '0.5rem',
+                border: '1px solid #334155',
+                backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                color: 'white',
+                marginBottom: '1rem',
+                fontSize: '1rem',
+                outline: 'none',
+                transition: 'border-color 0.2s'
+              }}
+              onFocus={(e) => e.target.style.borderColor = '#6366f1'}
+              onBlur={(e) => e.target.style.borderColor = '#334155'}
+            />
+            <button
+              type="submit"
+              disabled={!wsInput.trim()}
+              style={{
+                width: '100%',
+                padding: '0.75rem',
+                borderRadius: '0.5rem',
+                backgroundColor: wsInput.trim() ? '#6366f1' : '#334155',
+                color: 'white',
+                fontWeight: '600',
+                border: 'none',
+                cursor: wsInput.trim() ? 'pointer' : 'not-allowed',
+                transition: 'opacity 0.2s',
+                fontSize: '1rem'
+              }}
+              onMouseOver={(e) => e.target.style.opacity = '0.9'}
+              onMouseLeave={(e) => e.target.style.opacity = '1'}
+            >
+              입장하기
+            </button>
+          </form>
+          <p style={{ marginTop: '1.5rem', fontSize: '0.75rem', color: '#94a3b8' }}>
+            팁: 같은 이름을 입력하면 팀원들과 데이터를 공유할 수 있습니다.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="app-container">
