@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, Trash2, Moon, Sun, Download, TrendingUp, Filter, AlertTriangle, CheckCircle, LayoutDashboard, LogOut } from 'lucide-react';
+import { Plus, Trash2, Moon, Sun, Download, TrendingUp, Filter, AlertTriangle, CheckCircle, LayoutDashboard, LogOut, Eye, EyeOff } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ReferenceLine } from 'recharts';
 import { v4 as uuidv4 } from 'uuid';
 import { supabase } from './supabase';
@@ -123,10 +123,12 @@ function App() {
     return Array.from({ length }, (_, i) => startIdx + i);
   }, [viewMode]);
 
-  // Calculations
+  // Calculations — exclude hidden projects
   const weeklyRequired = useMemo(() => {
     return ALL_WEEKS_FULL.map((_, weekIdx) => {
-      return projects.reduce((sum, p) => sum + (parseFloat(p.resources[weekIdx]) || 0), 0);
+      return projects
+        .filter(p => !p.is_hidden)
+        .reduce((sum, p) => sum + (parseFloat(p.resources[weekIdx]) || 0), 0);
     });
   }, [projects]);
 
@@ -154,6 +156,7 @@ function App() {
       color: PROJECT_COLORS[projects.length % PROJECT_COLORS.length],
       resources: Array(ALL_WEEKS_FULL.length).fill(0),
       workspace: workspace,
+      is_hidden: false,
       updated_at: new Date().toISOString()
     };
 
@@ -239,6 +242,15 @@ function App() {
     } else {
       console.error('Error removing project:', error.message);
     }
+  };
+
+  const toggleHidden = async (projId) => {
+    const project = projects.find(p => p.id === projId);
+    if (!project) return;
+    const newHidden = !project.is_hidden;
+    setProjects(projects.map(p => p.id === projId ? { ...p, is_hidden: newHidden } : p));
+    const { error } = await supabase.from('projects').update({ is_hidden: newHidden }).eq('id', projId);
+    if (error) console.error('Error toggling hidden:', error.message);
   };
 
   // Render Login/Entry Screen if no workspace is set
@@ -447,35 +459,61 @@ function App() {
               {projects.map((p, idx) => (
                 <tr
                   key={p.id}
-                  style={{ height: '56px', opacity: draggedIdx === idx ? 0.4 : 1 }}
+                  style={{
+                    height: '56px',
+                    opacity: draggedIdx === idx ? 0.4 : p.is_hidden ? 0.35 : 1,
+                    filter: p.is_hidden ? 'grayscale(60%)' : 'none',
+                    transition: 'opacity 0.2s, filter 0.2s'
+                  }}
                   draggable
                   onDragStart={(e) => handleDragStart(e, idx)}
                   onDragOver={handleDragOver}
                   onDrop={(e) => handleDrop(e, idx)}
                 >
-                  <td className="sticky-col col-no">{idx + 1}</td>
+                  <td className="sticky-col col-no" style={{ textAlign: 'center' }}>
+                    <button
+                      onClick={() => toggleHidden(p.id)}
+                      title={p.is_hidden ? '활성화' : '숨기기'}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: p.is_hidden ? 'var(--text-muted)' : 'var(--primary)',
+                        opacity: p.is_hidden ? 0.5 : 1,
+                        padding: '2px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        margin: '0 auto'
+                      }}
+                    >
+                      {p.is_hidden ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{idx + 1}</span>
+                  </td>
                   <td className="sticky-col col-proj">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <div style={{ width: '4px', height: '1.5rem', backgroundColor: p.color, borderRadius: '2px' }}></div>
-                      <input className="input-cell" style={{ textAlign: 'left', fontWeight: '500' }} value={p.name} onChange={(e) => handleFieldUpdate(p.id, 'name', e.target.value)} />
+                      <div style={{ width: '4px', height: '1.5rem', backgroundColor: p.color, borderRadius: '2px', opacity: p.is_hidden ? 0.4 : 1 }}></div>
+                      <input className="input-cell" disabled={p.is_hidden} style={{ textAlign: 'left', fontWeight: '500', textDecoration: p.is_hidden ? 'line-through' : 'none', color: p.is_hidden ? 'var(--text-muted)' : 'inherit' }} value={p.name} onChange={(e) => handleFieldUpdate(p.id, 'name', e.target.value)} />
                     </div>
                   </td>
-                  <td className="sticky-col col-dept"><input className="input-cell" value={p.dept} onChange={(e) => handleFieldUpdate(p.id, 'dept', e.target.value)} /></td>
+                  <td className="sticky-col col-dept"><input className="input-cell" disabled={p.is_hidden} value={p.dept} onChange={(e) => handleFieldUpdate(p.id, 'dept', e.target.value)} /></td>
                   <td className="sticky-col col-period">
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                      <input type="date" className="date-picker-cell" value={p.start_date} onChange={(e) => handleFieldUpdate(p.id, 'start_date', e.target.value)} />
-                      <input type="date" className="date-picker-cell" value={p.end_date} onChange={(e) => handleFieldUpdate(p.id, 'end_date', e.target.value)} />
+                      <input type="date" className="date-picker-cell" disabled={p.is_hidden} value={p.start_date} onChange={(e) => handleFieldUpdate(p.id, 'start_date', e.target.value)} />
+                      <input type="date" className="date-picker-cell" disabled={p.is_hidden} value={p.end_date} onChange={(e) => handleFieldUpdate(p.id, 'end_date', e.target.value)} />
                     </div>
                   </td>
                   {weekIndices.map((absIdx) => {
                     const r = p.resources[absIdx];
                     return (
-                      <td key={absIdx} style={{ minWidth: '45px', backgroundColor: r > 0 ? `${p.color}15` : 'transparent', transition: 'background-color 0.2s' }}>
+                      <td key={absIdx} style={{ minWidth: '45px', backgroundColor: !p.is_hidden && r > 0 ? `${p.color}15` : 'transparent', transition: 'background-color 0.2s' }}>
                         <input
                           type="number"
                           step="0.1"
                           className="input-cell"
-                          style={{ color: r > 0 ? p.color : 'inherit', fontWeight: r > 0 ? '600' : '400' }}
+                          disabled={p.is_hidden}
+                          style={{ color: !p.is_hidden && r > 0 ? p.color : 'var(--text-muted)', fontWeight: r > 0 ? '600' : '400' }}
                           value={r}
                           onChange={(e) => updateResource(p.id, absIdx, e.target.value)}
                         />
